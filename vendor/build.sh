@@ -36,7 +36,11 @@ deps_for(){ # build_kind -> verifies deps; exits nonzero with a message if missi
                 fi;;
     c-gtk3)     need_cmd meson; need_cmd ninja; need_cmd pkg-config; need_pc gtk+-3.0 || fail "missing lib: gtk3";;
     c-wlroots)  need_cmd meson; need_cmd ninja; need_cmd pkg-config
-                pkg-config --list-all 2>/dev/null | grep -qE '^wlroots(-[0-9.]+)?[[:space:]]' || fail "missing lib: wlroots";;
+                local wv
+                case "${SWAYFX_REF:-0.4}" in
+                  0.6.*) wv=0.20;; 0.5.3*) wv=0.19;; 0.5.*) wv=0.18;; *) wv=0.17;;
+                esac
+                pkg-config --exists "wlroots-$wv" || pkg-config --exists wlroots                   || fail "missing lib: wlroots-$wv";;
     data)       need_cmd curl; need_cmd tar;;
     *)          fail "unknown build_kind: $1";;
   esac

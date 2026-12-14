@@ -58,8 +58,9 @@ say "chosen swayfx: $REF"
 export SWAYFX_REF="$REF"
 
 # ── build matching wlroots (version from swayfx's meson) ───────────────
-if pkg-config --list-all 2>/dev/null | grep -qE '^wlroots(-[0-9.]+)?[[:space:]]'; then
-  say "wlroots: present"
+case "$REF" in 0.6.*) WV=0.20;; 0.5.3*) WV=0.19;; 0.5.*) WV=0.18;; *) WV=0.17;; esac
+if pkg-config --exists "wlroots-$WV"; then
+  say "wlroots-$WV: present"
 else
   say "wlroots: building from source"; w=$(mktemp -d)
   git clone --depth 1 --branch "$REF" https://github.com/WillPower3309/swayfx "$w/swayfx"
