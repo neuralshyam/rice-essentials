@@ -1,11 +1,9 @@
 name: release
 
-# Build every vendored tool for the supported matrix and publish GitHub Release
-# assets + sha256sums.txt. REPO lives in vendor/release.conf. Shared libs that a
-# distro lacks (libdisplay-info, gtk4-layer-shell, wlroots, and any wayland stack
-# too old for the chosen swayfx) are built from source by vendor/ci/build-libs.sh
-# and bundled into each archive by vendor/build.sh.
-
+# ONE environment (Debian 11, glibc 2.31), TWO arches. Each job emits a single
+# self-contained, distro-agnostic bundle (bin + only our /usr/local libs, RPATH'd
+# to $ORIGIN/../lib). Host supplies glibc + GPU stack. glibc >=2.31 => runs on
+# Debian 11+, Ubuntu 20.04+, Fedora 34+, Arch, etc.
 on:
   push:
     tags: ['v*']
@@ -17,138 +15,90 @@ permissions:
 jobs:
   build-x86_64:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        image:
-          - archlinux:latest
-          - fedora:latest
-          - debian:stable
-          - ubuntu:latest
-          - ubuntu:22.04
-    container: ${{ matrix.image }}
-    env:
-      PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/share/pkgconfig
-      LIBRARY_PATH: /usr/local/lib
+    container: debian:11
     steps:
       - uses: actions/checkout@v4
-      - name: Install build deps
+      - name: Install build deps (Debian 11)
         shell: bash
         run: |
           set -e
-          if command -v pacman >/dev/null; then
-            pacman -Syu --noconfirm --needed base-devel go meson ninja pkgconf \
-              gtk4 gtk3 zstd git curl autoconf automake libtool libevdev \
-              wayland wayland-protocols libinput libxkbcommon pixman libdrm mesa libpulse expat mtdev \
-              libdisplay-info hwdata seatd gobject-introspection vala python-pip scdoc cmake libxml2
-          elif command -v dnf >/dev/null; then
-            dnf install -y --skip-unavailable git golang meson ninja-build gcc pkgconf-pkg-config \
-              gtk4-devel gtk3-devel libevdev-devel autoconf automake libtool autoconf-archive \
-              wayland-devel wayland-protocols-devel libinput-devel libxkbcommon-devel \
-              pixman-devel libdrm-devel mesa-libgbm-devel mesa-libGLES-devel pulseaudio-libs-devel expat-devel mtdev-devel \
-              hwdata seatd-devel libseat-devel wlroots-devel gobject-introspection-devel vala python3-pip scdoc cmake libxml2-devel
-          else
-            apt-get update
-            if [ -f /etc/lsb-release ]; then
-              apt-get install -y software-properties-common
-              add-apt-repository -y universe
-              apt-get update
-            fi
-            for p in git golang-go meson ninja-build build-essential pkg-config zstd curl \
-              libwayland-dev libwayland-bin wayland-protocols libinput-dev libxkbcommon-dev \
-              libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev libpulse-dev libexpat1-dev libmtdev-dev \
-              libcairo2-dev libpango1.0-dev libevdev-dev autoconf automake libtool \
-              autoconf-archive gobject-introspection valac libjson-c-dev libpcre2-dev \
-              libudev-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
-              hwdata libgtk-4-dev libgtk-3-dev libgdk-pixbuf-2.0-dev libgdk-pixbuf2.0-dev \
-              python3-pip scdoc cmake libxml2-dev; do
-              DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" >/dev/null 2>&1 || echo "  skip $p"
-            done
-          fi
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          for p in build-essential pkg-config git curl file patchelf zstd cmake \
+            golang-go ninja-build meson python3-pip \
+            libwayland-dev libwayland-bin wayland-protocols libinput-dev libxkbcommon-dev \
+            libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev \
+            libpulse-dev libexpat1-dev libmtdev-dev libffi-dev libxml2-dev \
+            libcairo2-dev libpango1.0-dev libevdev-dev libudev-dev \
+            autoconf automake libtool autoconf-archive \
+            gobject-introspection libgirepository1.0-dev valac \
+            libjson-c-dev libpcre2-dev scdoc \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            hwdata libgtk-4-dev libgtk-3-dev libgdk-pixbuf2.0-dev libgdk-pixbuf-2.0-dev; do
+            apt-get install -y "$p" >/dev/null 2>&1 || echo "  skip $p"
+          done
       - name: Ensure recent meson
         shell: bash
         run: |
           python3 -m pip install -U 'meson>=1.4' --break-system-packages >/dev/null 2>&1 \
-            || python3 -m pip install -U 'meson>=1.4' --user >/dev/null 2>&1 \
             || python3 -m pip install -U 'meson>=1.4' >/dev/null 2>&1 || true
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          command -v meson && meson --version || true
+          meson --version || true
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build missing shared libs
+      - name: Build baseline libs
         run: bash vendor/ci/build-libs.sh
-      - name: Build all tools
-        run: bash vendor/build.sh all
+      - name: Build bundle
+        run: bash vendor/bundle.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: m3-assets-x86-${{ strategy.job-index }}
+          name: m3-tools-x86_64
           path: |
-            vendor/dist/*.tar.gz
-            vendor/dist/*.sha256
+            vendor/dist/m3-tools-*.tar.gz
+            vendor/dist/m3-tools-*.sha256
           if-no-files-found: error
 
   build-aarch64:
     runs-on: ubuntu-24.04-arm
-    strategy:
-      fail-fast: false
-      matrix:
-        image:
-          - debian:stable
-          - ubuntu:latest
-          - ubuntu:22.04
-          - fedora:latest
-    container: ${{ matrix.image }}
-    env:
-      PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/share/pkgconfig
-      LIBRARY_PATH: /usr/local/lib
+    container: debian:11
     steps:
       - uses: actions/checkout@v4
-      - name: Install build deps
+      - name: Install build deps (Debian 11)
         shell: bash
         run: |
           set -e
-          if command -v dnf >/dev/null; then
-            dnf install -y --skip-unavailable git golang meson ninja-build gcc pkgconf-pkg-config \
-              gtk4-devel gtk3-devel libevdev-devel autoconf automake libtool autoconf-archive \
-              wayland-devel wayland-protocols-devel libinput-devel libxkbcommon-devel \
-              pixman-devel libdrm-devel mesa-libgbm-devel mesa-libGLES-devel pulseaudio-libs-devel expat-devel mtdev-devel \
-              hwdata seatd-devel libseat-devel wlroots-devel gobject-introspection-devel vala python3-pip scdoc cmake libxml2-devel
-          else
-            apt-get update
-            if [ -f /etc/lsb-release ]; then
-              apt-get install -y software-properties-common
-              add-apt-repository -y universe
-              apt-get update
-            fi
-            for p in git golang-go meson ninja-build build-essential pkg-config zstd curl \
-              libwayland-dev libwayland-bin wayland-protocols libinput-dev libxkbcommon-dev \
-              libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev libpulse-dev libexpat1-dev libmtdev-dev \
-              libcairo2-dev libpango1.0-dev libevdev-dev autoconf automake libtool \
-              autoconf-archive gobject-introspection valac libjson-c-dev libpcre2-dev \
-              libudev-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
-              hwdata libgtk-4-dev libgtk-3-dev libgdk-pixbuf-2.0-dev libgdk-pixbuf2.0-dev \
-              python3-pip scdoc cmake libxml2-dev; do
-              DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" >/dev/null 2>&1 || echo "  skip $p"
-            done
-          fi
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          for p in build-essential pkg-config git curl file patchelf zstd cmake \
+            golang-go ninja-build meson python3-pip \
+            libwayland-dev libwayland-bin wayland-protocols libinput-dev libxkbcommon-dev \
+            libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev \
+            libpulse-dev libexpat1-dev libmtdev-dev libffi-dev libxml2-dev \
+            libcairo2-dev libpango1.0-dev libevdev-dev libudev-dev \
+            autoconf automake libtool autoconf-archive \
+            gobject-introspection libgirepository1.0-dev valac \
+            libjson-c-dev libpcre2-dev scdoc \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            hwdata libgtk-4-dev libgtk-3-dev libgdk-pixbuf2.0-dev libgdk-pixbuf-2.0-dev; do
+            apt-get install -y "$p" >/dev/null 2>&1 || echo "  skip $p"
+          done
       - name: Ensure recent meson
         shell: bash
         run: |
           python3 -m pip install -U 'meson>=1.4' --break-system-packages >/dev/null 2>&1 \
-            || python3 -m pip install -U 'meson>=1.4' --user >/dev/null 2>&1 \
             || python3 -m pip install -U 'meson>=1.4' >/dev/null 2>&1 || true
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          command -v meson && meson --version || true
+          meson --version || true
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build missing shared libs
+      - name: Build baseline libs
         run: bash vendor/ci/build-libs.sh
-      - name: Build all tools
-        run: bash vendor/build.sh all
+      - name: Build bundle
+        run: bash vendor/bundle.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: m3-assets-arm-${{ strategy.job-index }}
+          name: m3-tools-aarch64
           path: |
-            vendor/dist/*.tar.gz
-            vendor/dist/*.sha256
+            vendor/dist/m3-tools-*.tar.gz
+            vendor/dist/m3-tools-*.sha256
           if-no-files-found: error
 
   release:
@@ -160,7 +110,7 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Merge sha256sums.txt
+      - name: Merge checksums
         run: |
           cd dist
           cat ./*.sha256 | sort -k2 > sha256sums.txt
@@ -169,5 +119,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/*.tar.gz
+            dist/m3-tools-*.tar.gz
             dist/sha256sums.txt
