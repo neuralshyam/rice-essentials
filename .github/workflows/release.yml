@@ -40,13 +40,13 @@ jobs:
           if command -v pacman >/dev/null; then
             pacman -Syu --noconfirm --needed base-devel go meson ninja pkgconf \
               gtk4 gtk3 zstd git curl autoconf automake libtool libevdev \
-              wayland wayland-protocols libinput libxkbcommon pixman libdrm mesa \
+              wayland wayland-protocols libinput libxkbcommon pixman libdrm mesa libpulse \
               libdisplay-info hwdata seatd gobject-introspection vala
           elif command -v dnf >/dev/null; then
             dnf install -y --skip-unavailable git golang meson ninja-build gcc pkgconf-pkg-config \
               gtk4-devel gtk3-devel libevdev-devel autoconf automake libtool autoconf-archive \
               wayland-devel wayland-protocols-devel libinput-devel libxkbcommon-devel \
-              pixman-devel libdrm-devel mesa-libgbm-devel mesa-libGLES-devel \
+              pixman-devel libdrm-devel mesa-libgbm-devel mesa-libGLES-devel pulseaudio-libs-devel \
               hwdata seatd-devel libseat-devel wlroots-devel gobject-introspection-devel vala
           else
             apt-get update
@@ -57,7 +57,7 @@ jobs:
             fi
             for p in git golang-go meson ninja-build build-essential pkg-config zstd curl \
               libwayland-dev libwayland-bin wayland-protocols libinput-dev libxkbcommon-dev \
-              libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev \
+              libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev libpulse-dev \
               libcairo2-dev libpango1.0-dev libevdev-dev autoconf automake libtool \
               autoconf-archive gobject-introspection valac libjson-c-dev libpcre2-dev \
               libudev-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
@@ -97,7 +97,7 @@ jobs:
             sudo dnf install -y --skip-unavailable git golang meson ninja-build gcc pkgconf-pkg-config \
               gtk4-devel gtk3-devel libevdev-devel autoconf automake libtool autoconf-archive \
               wayland-devel wayland-protocols-devel libinput-devel libxkbcommon-devel \
-              pixman-devel libdrm-devel mesa-libgbm-devel mesa-libGLES-devel \
+              pixman-devel libdrm-devel mesa-libgbm-devel mesa-libGLES-devel pulseaudio-libs-devel \
               hwdata seatd-devel libseat-devel wlroots-devel gobject-introspection-devel vala
           else
             sudo apt-get update
@@ -106,7 +106,7 @@ jobs:
             sudo apt-get update
             for p in git golang-go meson ninja-build build-essential pkg-config zstd curl \
               libwayland-dev libwayland-bin wayland-protocols libinput-dev libxkbcommon-dev \
-              libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev \
+              libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev libpulse-dev \
               libcairo2-dev libpango1.0-dev libevdev-dev autoconf automake libtool \
               autoconf-archive gobject-introspection valac libjson-c-dev libpcre2-dev \
               libudev-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
