@@ -30,7 +30,7 @@ jobs:
           for p in build-essential pkg-config git curl ca-certificates file patchelf zstd cmake \
             golang-go ninja-build meson python3-pip \
             libwayland-dev libwayland-bin wayland-protocols libinput-dev libxkbcommon-dev \
-            libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev \
+            libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libglvnd-dev mesa-common-dev libgl1-mesa-dev libseat-dev \
             libpulse-dev libexpat1-dev libmtdev-dev libffi-dev libxml2-dev \
             libcairo2-dev libpango1.0-dev libevdev-dev libudev-dev \
             autoconf automake libtool autoconf-archive \
@@ -80,7 +80,7 @@ jobs:
           for p in build-essential pkg-config git curl ca-certificates file patchelf zstd cmake \
             golang-go ninja-build meson python3-pip \
             libwayland-dev libwayland-bin wayland-protocols libinput-dev libxkbcommon-dev \
-            libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev \
+            libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libglvnd-dev mesa-common-dev libgl1-mesa-dev libseat-dev \
             libpulse-dev libexpat1-dev libmtdev-dev libffi-dev libxml2-dev \
             libcairo2-dev libpango1.0-dev libevdev-dev libudev-dev \
             autoconf automake libtool autoconf-archive \
