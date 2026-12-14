@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# m3chrome — manage a delivered m3chrome desktop.
+#   m3chrome update     re-fetch the latest vendored tools (sha256-verified)
+#   m3chrome status     show target, release, vendored tools
+#   m3chrome list       list themes
+set -euo pipefail
+
+resolve_root(){
+  local d self cand
+  self=$(readlink -f "${BASH_SOURCE[0]}")
+  d=$(dirname "$self")
+  for cand in "${M3CHROME_ROOT:-}" "$d" "$d/.." "/usr/local/share/m3chrome"; do
+    [[ -n "$cand" && -r "$cand/vendor/common.sh" ]] && { ( cd "$cand" && pwd ); return 0; }
+  done
+  return 1
+}
+ROOT=$(resolve_root) || { printf 'm3chrome: cannot locate repo (set M3CHROME_ROOT)\n' >&2; exit 1; }
+# shellcheck source=vendor/common.sh
+. "$ROOT/vendor/common.sh"
+m3_target
+
+say(){ printf '  %s\n' "$*"; }
+die(){ printf 'm3chrome: %s\n' "$*" >&2; exit 1; }
+
+cmd_status(){
+  printf 'target : %s/%s/%s\n' "$M3_FAMILY" "$M3_TOKEN" "$M3_ARCH"
+  printf 'repo   : %s\n' "${REPO:-<unset>}"
+  printf 'version: %s\n' "${VERSION:-<unset>}"
+  local t; t=$(m3_vendored_tools)
+  if [[ -z "$t" ]]; then say "vendored tools: none recorded"; else
+    printf 'vendored tools:\n'; while IFS= read -r x; do printf '  - %s\n' "$x"; done <<<"$t"
+  fi
+}
+
+cmd_update(){
+  [[ -n "$REPO" ]] || die "vendor/release.conf: REPO is empty"
+  local latest
+  latest=$(m3_latest_version) || die "cannot resolve latest release (network/REPO?)"
+  say "latest release: $latest   configured: ${VERSION:-<unset>}"
+  local tools; tools=$(m3_vendored_tools)
+  [[ -n "$tools" ]] || die "no vendored tools recorded; nothing to update"
+  [[ "$latest" == "$VERSION" ]] && { say "already up to date"; return 0; }
+
+  export VERSION="$latest"
+  local t kind src
+  while IFS= read -r t; do
+    src=$(mktemp -d)
+    if ! m3_fetch_prebuilt "$t" "$src"; then
+      printf '  ! %s: fetch/verify failed, left as-is\n' "$t" >&2; rm -rf "$src"; continue
+    fi
+    kind=$(m3_tool_row "$t" | cut -d'|' -f3)
+    if [[ "$kind" == data ]]; then m3_place_data "$src"; else m3_place_bins "$src"; fi
+    m3_record "$t" prebuilt
+    say "$t -> $latest"
+    rm -rf "$src"
+  done <<<"$tools"
+  say "update complete"
+}
+
+case "${1:-}" in
+  update) cmd_update;;
+  status) cmd_status;;
+  list)   exec bash "$ROOT/render.sh" --list;;
+  ""|-h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//';;
+  *) die "unknown command: $1 (try: update | status | list)";;
+esac

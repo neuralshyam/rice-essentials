@@ -1,0 +1,111 @@
+name: release
+
+# Builds every vendored tool for the supported matrix and publishes GitHub
+# Release assets + sha256sums.txt. Fill REPO in vendor/release.conf first.
+# NOTE: image tags and CI dep package names are defaults — pin/verify them on
+# the first real run (this workflow has not been exercised in CI yet).
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # ── x86_64, built inside the target distro's container ──────────────
+  build-x86_64:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - archlinux:latest
+          - fedora:latest
+          # - fedora:PREVN          # set Fedora N-1 tag
+          - debian:stable
+          - debian:oldstable
+          - ubuntu:latest
+          - ubuntu:22.04
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build deps
+        run: |
+          set -e
+          if command -v pacman >/dev/null; then
+            pacman -Sy --noconfirm --needed base-devel go rust meson ninja \
+              pkgconf gtk4 gtk3 gtk4-layer-shell wlroots zstd git
+          elif command -v dnf >/dev/null; then
+            dnf install -y git golang cargo rust meson ninja-build gcc pkgconf-pkg-config \
+              gtk4-devel gtk3-devel gtk4-layer-shell-devel wlroots-devel zstd
+          else
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y git golang-go cargo rustc meson ninja-build \
+              build-essential pkg-config libgtk-4-dev libgtk-3-dev libgtk4-layer-shell-dev libwlroots-dev zstd
+          fi
+      - name: Build all tools
+        run: sudo -E bash vendor/build.sh all || bash vendor/build.sh all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m3-assets-${{ strategy.job-index }}
+          path: vendor/dist/*.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m3-sums-${{ strategy.job-index }}
+          path: vendor/dist/*.sha256
+          if-no-files-found: error
+
+  # ── aarch64 on native ARM runners (no usable arm container images) ──
+  build-aarch64:
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [debian, ubuntu, fedora]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build deps
+        run: |
+          set -e
+          if command -v dnf >/dev/null; then
+            dnf install -y git golang cargo rust meson ninja-build gcc pkgconf-pkg-config \
+              gtk4-devel gtk3-devel gtk4-layer-shell-devel wlroots-devel zstd
+          else
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git golang-go cargo rustc meson ninja-build \
+              build-essential pkg-config libgtk-4-dev libgtk-3-dev libgtk4-layer-shell-dev libwlroots-dev zstd
+          fi
+      - name: Build all tools
+        run: bash vendor/build.sh all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m3-arch-arm-${{ matrix.family }}
+          path: |
+            vendor/dist/*.tar.gz
+            vendor/dist/*.sha256
+          if-no-files-found: error
+
+  # ── merge checksums, publish release ────────────────────────────────
+  release:
+    needs: [build-x86_64, build-aarch64]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Merge sha256sums.txt
+        run: |
+          cd dist
+          cat ./*.sha256 | sort -k2 > sha256sums.txt
+          ls -1 *.tar.gz
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.tar.gz
+            dist/sha256sums.txt

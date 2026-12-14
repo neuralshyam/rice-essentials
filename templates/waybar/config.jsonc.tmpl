@@ -1,0 +1,62 @@
+// m3chrome — waybar
+{
+    "layer": "top",
+    "position": "top",
+    "height": 34,
+    "spacing": 8,
+    "margin-top": 6,
+    "margin-left": 8,
+    "margin-right": 8,
+    "modules-left": ["sway/workspaces", "sway/mode"],
+    "modules-center": ["sway/window"],
+    "modules-right": ["tray", "pulseaudio", "network", "bluetooth", "cpu", "memory", "battery", "clock", "custom/power"],
+
+    "sway/workspaces": {
+        "disable-scroll": false,
+        "all-outputs": true,
+        "format": "{name}",
+        "persistent-workspaces": { "*": 5 }
+    },
+    "sway/mode": { "format": " {}", "max-length": 40 },
+    "sway/window": { "max-length": 60 },
+
+    "tray": { "icon-size": 18, "spacing": 8 },
+
+    "pulseaudio": {
+        "format": "vol {volume}%",
+        "format-muted": "muted",
+        "on-click": "pavucontrol",
+        "scroll-step": 5
+    },
+    "network": {
+        "format-wifi": "wifi {essid}",
+        "format-ethernet": "eth {ifname}",
+        "format-disconnected": "offline",
+        "tooltip-format": "{ifname} via {gwaddr}",
+        "on-click": "nm-connection-editor"
+    },
+    "bluetooth": {
+        "format": "bt {status}",
+        "format-disabled": "",
+        "format-connected": "bt {device_alias}",
+        "on-click": "blueman-manager",
+        "tooltip-format": "{controller_alias}"
+    },
+    "cpu": { "format": "cpu {usage}%", "interval": 3 },
+    "memory": { "format": "mem {percentage}%", "interval": 5 },
+    "battery": {
+        "states": { "warning": 25, "critical": 10 },
+        "format": "bat {capacity}%",
+        "format-charging": "bat+ {capacity}%",
+        "format-plugged": "bat {capacity}%"
+    },
+    "clock": {
+        "format": "{:%a %d %b  %H:%M}",
+        "tooltip-format": "<tt>{calendar}</tt>"
+    },
+    "custom/power": {
+        "format": "power",
+        "on-click": "wlogout",
+        "tooltip": false
+    }
+}
