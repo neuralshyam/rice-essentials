@@ -86,6 +86,12 @@ if [[ -f "/usr/local/lib/pkgconfig/wlroots-$WV.pc" ]]; then
   say "alias: wlroots.pc -> wlroots-$WV.pc"
 fi
 
+# scenefx (scene-graph + blur) matching wlroots: swayfx 0.4 -> scenefx 0.1
+if have_pc scenefx; then say "scenefx: present"; else
+  say "scenefx 0.1 (for swayfx $PIN / wlroots $WV)"; w=$(mktemp -d)
+  pclone https://github.com/wlrfx/scenefx "0.1" "$w/s"
+  msetup "$w/s" "$w/b"; mfinish "$w/b"; fi
+
 [[ -n "${GITHUB_ENV:-}" ]] && echo "SWAYFX_REF=$PIN" >> "$GITHUB_ENV"
 export SWAYFX_REF="$PIN"
 say "shared libs ready (swayfx $PIN, wlroots $WV)"
