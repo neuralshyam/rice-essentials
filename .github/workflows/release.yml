@@ -2,8 +2,8 @@ name: release
 
 # Builds every vendored tool for the supported matrix and publishes GitHub
 # Release assets + sha256sums.txt. REPO lives in vendor/release.conf.
-# shared libs missing on a distro (gtk4-layer-shell, wlroots) are built from
-# source in vendor/ci/build-libs.sh and bundled into each tool's archive.
+# Shared libs missing on a distro (libdisplay-info, gtk4-layer-shell, wlroots)
+# are built from source by vendor/ci/build-libs.sh and bundled per-archive.
 
 on:
   push:
@@ -14,7 +14,6 @@ permissions:
   contents: write
 
 jobs:
-  # ── x86_64, inside the target distro's container (runs as root) ─────
   build-x86_64:
     runs-on: ubuntu-latest
     strategy:
@@ -38,13 +37,13 @@ jobs:
             pacman -Syu --noconfirm --needed base-devel go meson ninja pkgconf \
               gtk4 gtk3 zstd git curl autoconf automake libtool libevdev \
               wayland wayland-protocols libinput libxkbcommon pixman libdrm mesa \
-              libdisplay-info libliftoff hwdata seatd
+              libdisplay-info hwdata seatd gobject-introspection
           elif command -v dnf >/dev/null; then
             dnf install -y git golang meson ninja-build gcc pkgconf-pkg-config \
               gtk4-devel gtk3-devel libevdev-devel autoconf automake libtool autoconf-archive \
               wayland-devel wayland-protocols-devel libinput-devel libxkbcommon-devel \
               pixman-devel libdrm-devel mesa-libgbm-devel mesa-libGLES-devel \
-              libdisplay-info-devel libliftoff-devel hwdata seatd-devel zstd curl
+              hwdata seatd-devel gobject-introspection-devel
           else
             apt-get update
             if [ -f /etc/lsb-release ]; then
@@ -55,15 +54,13 @@ jobs:
             DEBIAN_FRONTEND=noninteractive apt-get install -y git golang-go meson ninja-build \
               build-essential pkg-config libgtk-4-dev libgtk-3-dev zstd curl \
               libevdev-dev autoconf automake libtool autoconf-archive \
-              libwayland-dev wayland-protocols libinput-dev libxkbcommon-dev \
+              libwayland-dev libwayland-bin wayland-protocols libinput-dev libxkbcommon-dev \
               libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev \
-              libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev \
-              libdisplay-info-dev libliftoff-dev hwdata
+              libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev gobject-introspection \
+              libjson-c-dev libpcre2-dev libudev-dev libxcb1-dev \
+              libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev hwdata
           fi
-      - name: Rust toolchain (recent)
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: dtolnay/rust-toolchain@stable
       - name: Build missing shared libs
         run: bash vendor/ci/build-libs.sh
       - name: Build all tools
@@ -76,7 +73,6 @@ jobs:
             vendor/dist/*.sha256
           if-no-files-found: error
 
-  # ── aarch64 on native ARM runners ───────────────────────────────────
   build-aarch64:
     runs-on: ubuntu-24.04-arm
     strategy:
@@ -93,7 +89,7 @@ jobs:
               gtk4-devel gtk3-devel libevdev-devel autoconf automake libtool autoconf-archive \
               wayland-devel wayland-protocols-devel libinput-devel libxkbcommon-devel \
               pixman-devel libdrm-devel mesa-libgbm-devel mesa-libGLES-devel \
-              libdisplay-info-devel libliftoff-devel hwdata seatd-devel zstd curl
+              hwdata seatd-devel gobject-introspection-devel
           else
             sudo apt-get update
             sudo apt-get install -y software-properties-common
@@ -102,15 +98,13 @@ jobs:
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git golang-go meson ninja-build \
               build-essential pkg-config libgtk-4-dev libgtk-3-dev zstd curl \
               libevdev-dev autoconf automake libtool autoconf-archive \
-              libwayland-dev wayland-protocols libinput-dev libxkbcommon-dev \
+              libwayland-dev libwayland-bin wayland-protocols libinput-dev libxkbcommon-dev \
               libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev \
-              libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev \
-              libdisplay-info-dev libliftoff-dev hwdata
+              libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev gobject-introspection \
+              libjson-c-dev libpcre2-dev libudev-dev libxcb1-dev \
+              libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev hwdata
           fi
-      - name: Rust toolchain (recent)
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: dtolnay/rust-toolchain@stable
       - name: Build missing shared libs
         run: bash vendor/ci/build-libs.sh
       - name: Build all tools
@@ -123,7 +117,6 @@ jobs:
             vendor/dist/*.sha256
           if-no-files-found: error
 
-  # ── merge checksums, publish release ────────────────────────────────
   release:
     needs: [build-x86_64, build-aarch64]
     runs-on: ubuntu-latest
