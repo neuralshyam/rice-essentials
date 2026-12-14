@@ -150,3 +150,39 @@ m3_vendored_tools(){ # tools recorded as vendored/prebuilt
 m3_source_build(){ # build from source via vendor/build.sh (deps must be present)
   bash "$M3_ROOT/vendor/build.sh" "$1"
 }
+
+# ── distro-agnostic bundle: one tarball per arch (m3-tools-<arch>) ─────
+m3_bundle_arch(){
+  case "$(uname -m)" in
+    x86_64|amd64) echo x86_64;;
+    aarch64|arm64) echo aarch64;;
+    *) echo "$(uname -m)";;
+  esac
+}
+
+# Download + verify + install the whole rice toolset in one shot.
+m3_install_bundle(){
+  _m3_init
+  local arch asset base tmp dest d t
+  arch=$(m3_bundle_arch)
+  asset="m3-tools-$arch.tar.gz"
+  base=$(m3_base) || return 1
+  tmp=$(mktemp -d) || return 1
+  if ! curl -fsSL -o "$tmp/$asset" "$base/$asset" 2>/dev/null; then rm -rf "$tmp"; return 1; fi
+  if ! curl -fsSL -o "$tmp/sums" "$base/sha256sums.txt" 2>/dev/null; then rm -rf "$tmp"; return 1; fi
+  if ! m3_verify "$tmp/$asset" "$asset" "$tmp/sums"; then rm -rf "$tmp"; return 1; fi
+  dest="$tmp/x"; mkdir -p "$dest"
+  if ! tar -C "$dest" -xzf "$tmp/$asset"; then rm -rf "$tmp"; return 1; fi
+  [[ -d "$dest/lib" ]] && m3_place_libs "$dest/lib"
+  [[ -d "$dest/bin" ]] && m3_place_bins "$dest/bin"
+  if [[ -d "$dest/share/icons" ]]; then
+    for d in "$dest/share/icons"/*/; do
+      [[ -d "$d" ]] || continue
+      sudo mkdir -p /usr/share/icons && sudo cp -a "$d" /usr/share/icons/
+    done
+  fi
+  for t in cliphist swayosd wlogout tuigreet bibata swayfx; do m3_record "$t" prebuilt; done
+  sudo mkdir -p /usr/local/lib/m3chrome && printf '%s\n' "$arch" | sudo tee /usr/local/lib/m3chrome/bundle.arch >/dev/null
+  rm -rf "$tmp"
+  return 0
+}

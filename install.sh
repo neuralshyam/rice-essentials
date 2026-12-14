@@ -13,6 +13,7 @@ REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 THEME=""
 GUI_MODE="ask"      # ask | yes | no
 SWAYFX=0
+BUNDLED=0
 
 # vendored-tools layer: prebuilts-first (GitHub Releases, sha256) → last-resort
 # source build (deps must be pre-installed). Guarantees every gap tool resolves.
@@ -100,8 +101,19 @@ select_theme(){
 }
 
 # ── swayfx (compositor with blur) ─────────────────────────────────────
+install_bundle(){ # one distro-agnostic tarball: compositor + all gap tools
+  head1 "Vendored bundle (one distro-agnostic tarball)"
+  if m3_install_bundle; then
+    BUNDLED=1; SWAYFX=1
+    info "bundle installed (m3-tools-$(m3_bundle_arch)) — swayfx + cliphist/swayosd/wlogout/tuigreet/bibata"
+  else
+    warn "bundle not available (no release asset / offline) — falling back to per-tool resolution"
+  fi
+}
+
 install_swayfx(){
   head1 "Compositor (swayfx)"
+  if [[ ${BUNDLED:-0} -eq 1 ]]; then SWAYFX=1; info "swayfx (bundled)"; return; fi
   case "$FAMILY" in
     arch)
       if have paru; then paru -S --needed --noconfirm swayfx bibata-cursor-theme && SWAYFX=1
@@ -345,8 +357,9 @@ services(){
 printf '%s\n' "${B}m3chrome — monochrome sway(fx) desktop${N}  ${D}(inspiration: monochrome ricing, our own stack)${N}"
 detect_distro
 select_theme
-install_swayfx
 install_base
+install_bundle
+install_swayfx
 install_fonts
 resolve_gaps
 maybe_gui
