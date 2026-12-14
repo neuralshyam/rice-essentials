@@ -52,14 +52,14 @@ build_swayosd(){
 build_wlogout(){
   local w="$STAGE/wlogout"; say "wlogout (c-gtk3)"
   clone https://github.com/ArtsyMacaw/wlogout "" "$w"
-  ( cd "$w" && meson setup build --prefix=/usr --buildtype=release >/dev/null && ninja -C build >/dev/null )
+  ( cd "$w" && meson setup build --prefix=/usr --buildtype=release && ninja -C build )
   cp "$w/build/wlogout" "$BUNDLE/bin/"
 }
 build_swayfx(){
   local w="$STAGE/swayfx"; say "swayfx $REF (sway + swaybar/swaymsg/swaynag)"
   clone https://github.com/WillPower3309/swayfx "$REF" "$w"
-  ( cd "$w" && meson setup build --prefix=/usr --buildtype=release >/dev/null \
-      && ninja -C build >/dev/null && DESTDIR="$STAGE/swayfx-install" ninja -C build install >/dev/null )
+  ( cd "$w" && meson setup build --prefix=/usr --buildtype=release -Dxwayland=disabled \
+      && ninja -C build && DESTDIR="$STAGE/swayfx-install" ninja -C build install )
   cp "$STAGE/swayfx-install/usr/bin/"* "$BUNDLE/bin/" 2>/dev/null || die "swayfx: no binaries installed"
 }
 build_bibata(){
