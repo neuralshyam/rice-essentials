@@ -67,13 +67,15 @@ build_one(){
 
   local w="$WORK_ROOT/$tool" out="$WORK_ROOT/$tool.out"
   rm -rf "$w" "$out"; mkdir -p "$out"
+  local m3branch=""; [[ "$tool" == swayfx ]] && m3branch="${SWAYFX_REF:-0.4}"
+  local m3clone=(--depth 1); [[ -n "$m3branch" ]] && m3clone+=(--branch "$m3branch")
 
   case "$bkind" in
     go)
-      git clone --depth 1 "$upstream" "$w"
+      git clone "${m3clone[@]}" "$upstream" "$w"
       ( cd "$w" && go build -trimpath -ldflags "-s -w" -o "$out/$bin" . );;
     rust|rust-gtk4)
-      git clone --depth 1 "$upstream" "$w"
+      git clone "${m3clone[@]}" "$upstream" "$w"
       ( cd "$w" && cargo build --release )
       local f
       for f in "$w"/target/release/*; do
@@ -83,7 +85,7 @@ build_one(){
       done
       [[ -x "$out/$bin" ]] || fail "$tool: expected binary '$bin' not built";;
     c-gtk3|c-wlroots)
-      git clone --depth 1 "$upstream" "$w"
+      git clone "${m3clone[@]}" "$upstream" "$w"
       ( cd "$w" && meson setup build --buildtype=release >/dev/null && ninja -C build )
       cp "$w/build/$bin" "$out/" || fail "$tool: expected '$bin' at build/$bin";;
     data)
