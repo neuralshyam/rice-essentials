@@ -28,6 +28,9 @@ jobs:
           - ubuntu:latest
           - ubuntu:22.04
     container: ${{ matrix.image }}
+    env:
+      PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/share/pkgconfig
+      LIBRARY_PATH: /usr/local/lib
     steps:
       - uses: actions/checkout@v4
       - name: Install build deps
@@ -81,6 +84,9 @@ jobs:
       fail-fast: false
       matrix:
         family: [debian, ubuntu, fedora]
+    env:
+      PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/share/pkgconfig
+      LIBRARY_PATH: /usr/local/lib
     steps:
       - uses: actions/checkout@v4
       - name: Install build deps

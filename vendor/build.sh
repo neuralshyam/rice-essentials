@@ -13,6 +13,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=vendor/common.sh
 . "$HERE/common.sh"
+export PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:/usr/local/share/pkgconfig:${PKG_CONFIG_PATH:-}"
 m3_target
 
 DIST="$HERE/dist"
@@ -33,7 +34,7 @@ deps_for(){ # build_kind -> verifies deps; exits nonzero with a message if missi
                 [[ "$1" == rust-gtk4 ]] && { need_pc gtk4-layer-shell-0 || need_pc gtk4-layer-shell || fail "missing lib: gtk4-layer-shell"; };;
     c-gtk3)     need_cmd meson; need_cmd ninja; need_cmd pkg-config; need_pc gtk+-3.0 || fail "missing lib: gtk3";;
     c-wlroots)  need_cmd meson; need_cmd ninja; need_cmd pkg-config
-                need_pc wlroots-0.18 || need_pc wlroots || need_pc wlroots-0.19 || fail "missing lib: wlroots";;
+                pkg-config --list-all 2>/dev/null | grep -qE '^wlroots(-[0-9.]+)?[[:space:]]' || fail "missing lib: wlroots";;
     data)       need_cmd curl; need_cmd tar;;
     *)          fail "unknown build_kind: $1";;
   esac

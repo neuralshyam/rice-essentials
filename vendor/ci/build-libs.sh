@@ -5,6 +5,7 @@
 set -euo pipefail
 
 SUDO=""; [[ $EUID -ne 0 ]] && SUDO=sudo
+export PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:/usr/local/share/pkgconfig:${PKG_CONFIG_PATH:-}"
 say(){ printf '  · %s\n' "$*"; }
 have_pc(){ pkg-config --exists "$1" 2>/dev/null; }
 
@@ -37,14 +38,14 @@ else
 fi
 
 # ── wlroots (swayfx) — must match swayfx's required version ────────────
-if have_pc wlroots || have_pc wlroots-0.18 || have_pc wlroots-0.19; then
+if pkg-config --list-all 2>/dev/null | grep -qE '^wlroots(-[0-9.]+)?[[:space:]]'; then
   say "wlroots: present"
 else
   say "wlroots: building from source"
   w=$(mktemp -d)
   git clone --depth 1 https://github.com/WillPower3309/swayfx "$w/swayfx"
-  ref=$(grep -oE "wlroots(-[0-9.]+)?[^)]*" "$w/swayfx/meson.build" 2>/dev/null \
-        | grep -oE "[0-9]+\.[0-9]+" | sort -V | tail -1); ref=${ref:-0.18}
+  ref=$(grep -oE "wlroots-[0-9]+\.[0-9]+" "$w/swayfx/meson.build" 2>/dev/null | head -1 | sed "s/wlroots-//")
+  ref=${ref:-0.20}
   say "wlroots: swayfx wants ~$ref"
   if ! git clone --depth 1 --branch "$ref" https://gitlab.freedesktop.org/wlroots/wlroots.git "$w/wlroots" 2>/dev/null; then
     git clone --depth 1 https://gitlab.freedesktop.org/wlroots/wlroots.git "$w/wlroots"
