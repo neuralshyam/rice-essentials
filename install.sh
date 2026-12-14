@@ -123,7 +123,7 @@ install_swayfx(){
 install_swayfx_vendored(){ # prebuilt for this distro/token/arch, else source build
   local src asset
   src=$(mktemp -d)
-  if m3_fetch_prebuilt swayfx "$src" && m3_place_bins "$src"; then
+  if m3_fetch_prebuilt swayfx "$src" && { m3_place_libs "$src/lib"; m3_place_bins "$src"; }; then
     SWAYFX=1; m3_record swayfx prebuilt; rm -rf "$src"
     info "swayfx (prebuilt $M3_FAMILY/$M3_TOKEN/$M3_ARCH)"; return 0
   fi
@@ -131,7 +131,7 @@ install_swayfx_vendored(){ # prebuilt for this distro/token/arch, else source bu
   warn "no prebuilt swayfx — building from source (needs meson/ninja/wlroots pre-installed)"
   if bash "$REPO_DIR/vendor/build.sh" swayfx >/tmp/m3chrome-build.log 2>&1; then
     asset=$(m3_asset swayfx); src=$(mktemp -d)
-    if tar -C "$src" -xzf "$REPO_DIR/vendor/dist/$asset" && m3_place_bins "$src"; then
+    if tar -C "$src" -xzf "$REPO_DIR/vendor/dist/$asset" && { m3_place_libs "$src/lib"; m3_place_bins "$src"; }; then
       SWAYFX=1; m3_record swayfx vendored; rm -rf "$src"
       info "swayfx (built from source)"; return 0
     fi
@@ -163,7 +163,7 @@ ensure_tool(){
 
   src=$(mktemp -d)
   if m3_fetch_prebuilt "$tool" "$src"; then
-    if [[ "$kind" == data ]]; then m3_place_data "$src" && ok=1; else m3_place_bins "$src" && ok=1; fi
+    if [[ "$kind" == data ]]; then m3_place_data "$src" && ok=1; else m3_place_libs "$src/lib"; m3_place_bins "$src" && ok=1; fi
   fi
   rm -rf "$src"
   if [[ $ok -eq 1 ]]; then
@@ -174,7 +174,7 @@ ensure_tool(){
   if bash "$REPO_DIR/vendor/build.sh" "$tool" >/tmp/m3chrome-build.log 2>&1; then
     asset=$(m3_asset "$tool"); src=$(mktemp -d)
     if tar -C "$src" -xzf "$REPO_DIR/vendor/dist/$asset"; then
-      if [[ "$kind" == data ]]; then m3_place_data "$src" && ok=1; else m3_place_bins "$src" && ok=1; fi
+      if [[ "$kind" == data ]]; then m3_place_data "$src" && ok=1; else m3_place_libs "$src/lib"; m3_place_bins "$src" && ok=1; fi
     fi
     rm -rf "$src"
     if [[ $ok -eq 1 ]]; then

@@ -39,6 +39,22 @@ deps_for(){ # build_kind -> verifies deps; exits nonzero with a message if missi
   esac
 }
 
+# bundle shared libs the tool pulls from /usr/local/lib (e.g. gtk4-layer-shell,
+# a source-built wlroots) so the prebuilt is self-contained on the target.
+bundle_libs(){
+  local out="$1" f dep base
+  mkdir -p "$out/lib"
+  while IFS= read -r f; do
+    while IFS= read -r dep; do
+      [[ "$dep" == /usr/local/lib/* ]] || continue
+      base=$(basename "$dep")
+      [[ -e "$out/lib/$base" ]] && continue
+      cp -L "$dep" "$out/lib/$base" 2>/dev/null && say "bundled $base"
+    done < <(ldd "$f" 2>/dev/null | awk '/=>/{print $3}')
+  done < <(find "$out" -maxdepth 1 -type f -perm -u+x)
+  rmdir "$out/lib" 2>/dev/null || true
+}
+
 build_one(){
   local tool="$1" row bin kind native upstream bkind
   row=$(m3_tool_row "$tool") || fail "unknown tool '$tool' (see vendor/tools.conf)"
@@ -79,6 +95,7 @@ build_one(){
   esac
 
   local asset; asset=$(m3_asset "$tool")
+  bundle_libs "$out"
   tar -C "$out" -czf "$DIST/$asset" .
   ( cd "$DIST" && sha256sum "$asset" > "$asset.sha256" )
   say "wrote dist/$asset"

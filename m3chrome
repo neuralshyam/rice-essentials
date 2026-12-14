@@ -49,7 +49,7 @@ cmd_update(){
       printf '  ! %s: fetch/verify failed, left as-is\n' "$t" >&2; rm -rf "$src"; continue
     fi
     kind=$(m3_tool_row "$t" | cut -d'|' -f3)
-    if [[ "$kind" == data ]]; then m3_place_data "$src"; else m3_place_bins "$src"; fi
+    if [[ "$kind" == data ]]; then m3_place_data "$src"; else m3_place_libs "$src/lib"; m3_place_bins "$src"; fi
     m3_record "$t" prebuilt
     say "$t -> $latest"
     rm -rf "$src"

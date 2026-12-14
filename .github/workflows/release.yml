@@ -1,9 +1,9 @@
 name: release
 
 # Builds every vendored tool for the supported matrix and publishes GitHub
-# Release assets + sha256sums.txt. Fill REPO in vendor/release.conf first.
-# NOTE: image tags and CI dep package names are defaults — pin/verify them on
-# the first real run (this workflow has not been exercised in CI yet).
+# Release assets + sha256sums.txt. REPO lives in vendor/release.conf.
+# shared libs missing on a distro (gtk4-layer-shell, wlroots) are built from
+# source in vendor/ci/build-libs.sh and bundled into each tool's archive.
 
 on:
   push:
@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 jobs:
-  # ── x86_64, built inside the target distro's container ──────────────
+  # ── x86_64, inside the target distro's container (runs as root) ─────
   build-x86_64:
     runs-on: ubuntu-latest
     strategy:
@@ -35,30 +35,48 @@ jobs:
         run: |
           set -e
           if command -v pacman >/dev/null; then
-            pacman -Sy --noconfirm --needed base-devel go rust meson ninja \
-              pkgconf gtk4 gtk3 gtk4-layer-shell wlroots zstd git
+            pacman -Syu --noconfirm --needed base-devel go meson ninja pkgconf \
+              gtk4 gtk3 zstd git curl autoconf automake libtool libevdev \
+              wayland wayland-protocols libinput libxkbcommon pixman libdrm mesa \
+              libdisplay-info libliftoff hwdata seatd
           elif command -v dnf >/dev/null; then
-            dnf install -y git golang cargo rust meson ninja-build gcc pkgconf-pkg-config \
-              gtk4-devel gtk3-devel gtk4-layer-shell-devel wlroots-devel zstd
+            dnf install -y git golang meson ninja-build gcc pkgconf-pkg-config \
+              gtk4-devel gtk3-devel libevdev-devel autoconf automake libtool autoconf-archive \
+              wayland-devel wayland-protocols-devel libinput-devel libxkbcommon-devel \
+              pixman-devel libdrm-devel mesa-libgbm-devel mesa-libGLES-devel \
+              libdisplay-info-devel libliftoff-devel hwdata seatd-devel zstd curl
           else
             apt-get update
-            DEBIAN_FRONTEND=noninteractive apt-get install -y git golang-go cargo rustc meson ninja-build \
-              build-essential pkg-config libgtk-4-dev libgtk-3-dev libgtk4-layer-shell-dev libwlroots-dev zstd
+            if [ -f /etc/lsb-release ]; then
+              apt-get install -y software-properties-common
+              add-apt-repository -y universe
+              apt-get update
+            fi
+            DEBIAN_FRONTEND=noninteractive apt-get install -y git golang-go meson ninja-build \
+              build-essential pkg-config libgtk-4-dev libgtk-3-dev zstd curl \
+              libevdev-dev autoconf automake libtool autoconf-archive \
+              libwayland-dev wayland-protocols libinput-dev libxkbcommon-dev \
+              libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev \
+              libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev \
+              libdisplay-info-dev libliftoff-dev hwdata
           fi
+      - name: Rust toolchain (recent)
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build missing shared libs
+        run: bash vendor/ci/build-libs.sh
       - name: Build all tools
-        run: sudo -E bash vendor/build.sh all || bash vendor/build.sh all
+        run: bash vendor/build.sh all
       - uses: actions/upload-artifact@v4
         with:
           name: m3-assets-${{ strategy.job-index }}
-          path: vendor/dist/*.tar.gz
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: m3-sums-${{ strategy.job-index }}
-          path: vendor/dist/*.sha256
+          path: |
+            vendor/dist/*.tar.gz
+            vendor/dist/*.sha256
           if-no-files-found: error
 
-  # ── aarch64 on native ARM runners (no usable arm container images) ──
+  # ── aarch64 on native ARM runners ───────────────────────────────────
   build-aarch64:
     runs-on: ubuntu-24.04-arm
     strategy:
@@ -71,13 +89,30 @@ jobs:
         run: |
           set -e
           if command -v dnf >/dev/null; then
-            dnf install -y git golang cargo rust meson ninja-build gcc pkgconf-pkg-config \
-              gtk4-devel gtk3-devel gtk4-layer-shell-devel wlroots-devel zstd
+            sudo dnf install -y git golang meson ninja-build gcc pkgconf-pkg-config \
+              gtk4-devel gtk3-devel libevdev-devel autoconf automake libtool autoconf-archive \
+              wayland-devel wayland-protocols-devel libinput-devel libxkbcommon-devel \
+              pixman-devel libdrm-devel mesa-libgbm-devel mesa-libGLES-devel \
+              libdisplay-info-devel libliftoff-devel hwdata seatd-devel zstd curl
           else
             sudo apt-get update
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git golang-go cargo rustc meson ninja-build \
-              build-essential pkg-config libgtk-4-dev libgtk-3-dev libgtk4-layer-shell-dev libwlroots-dev zstd
+            sudo apt-get install -y software-properties-common
+            sudo add-apt-repository -y universe
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git golang-go meson ninja-build \
+              build-essential pkg-config libgtk-4-dev libgtk-3-dev zstd curl \
+              libevdev-dev autoconf automake libtool autoconf-archive \
+              libwayland-dev wayland-protocols libinput-dev libxkbcommon-dev \
+              libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev \
+              libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev \
+              libdisplay-info-dev libliftoff-dev hwdata
           fi
+      - name: Rust toolchain (recent)
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build missing shared libs
+        run: bash vendor/ci/build-libs.sh
       - name: Build all tools
         run: bash vendor/build.sh all
       - uses: actions/upload-artifact@v4

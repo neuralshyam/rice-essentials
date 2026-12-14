@@ -125,6 +125,18 @@ m3_place_data(){
   [[ $found -eq 1 ]]
 }
 
+# place bundled shared libraries into /usr/local/lib and refresh the loader cache
+m3_place_libs(){
+  local src="$1" f n=0
+  [[ -d "$src" ]] || return 0
+  for f in "$src"/*; do
+    [[ -f "$f" ]] || continue
+    sudo install -Dm755 "$f" "/usr/local/lib/$(basename "$f")" && n=$((n+1))
+  done
+  [[ $n -gt 0 ]] && sudo ldconfig 2>/dev/null
+  return 0
+}
+
 m3_record(){ # tool source(native|vendored|prebuilt)
   mkdir -p "$M3_STATE_DIR"
   printf '%s %s\n' "$1" "$2" >> "$M3_STATE_DIR/vendor.list"
