@@ -80,6 +80,12 @@ else
   mfinish "$w/b"
 fi
 
+# swayfx depends on unversioned 'wlroots'; wlroots installs wlroots-<maj>.<min>.pc
+if [[ -f "/usr/local/lib/pkgconfig/wlroots-$WV.pc" ]]; then
+  $SUDO ln -sf "wlroots-$WV.pc" /usr/local/lib/pkgconfig/wlroots.pc
+  say "alias: wlroots.pc -> wlroots-$WV.pc"
+fi
+
 [[ -n "${GITHUB_ENV:-}" ]] && echo "SWAYFX_REF=$PIN" >> "$GITHUB_ENV"
 export SWAYFX_REF="$PIN"
 say "shared libs ready (swayfx $PIN, wlroots $WV)"
