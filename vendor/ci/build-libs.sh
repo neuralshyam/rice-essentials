@@ -33,7 +33,7 @@ else
   say "gtk4-layer-shell: building from source"
   w=$(mktemp -d)
   git clone --depth 1 https://github.com/wmww/gtk4-layer-shell "$w/src"
-  meson_build "$w/src" "$w/b"
+  meson_build "$w/src" "$w/b" -Dvapi=false -Dintrospection=false -Dsmoke-tests=false
 fi
 
 # ── wlroots (swayfx) — must match swayfx's required version ────────────
@@ -50,7 +50,7 @@ else
     git clone --depth 1 https://gitlab.freedesktop.org/wlroots/wlroots.git "$w/wlroots"
     git -C "$w/wlroots" checkout "$ref" 2>/dev/null || true
   fi
-  meson_build "$w/wlroots" "$w/wb" -Dexamples=false -Dtests=false -Dliftoff=disabled
+  meson_build "$w/wlroots" "$w/wb" -Dexamples=false -Dlibliftoff=disabled
 fi
 
 say "shared libs ready"
