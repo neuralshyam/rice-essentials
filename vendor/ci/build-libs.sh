@@ -15,7 +15,7 @@ ge(){ # ge A B -> true if A >= B
   [[ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | tail -1)" == "$1" ]]
 }
 meson_build(){ local src="$1" b="$2"; shift 2
-  meson setup "$b" "$src" --prefix=/usr/local --buildtype=release "$@"
+  meson setup "$b" "$src" --prefix=/usr/local --libdir=/usr/local/lib --buildtype=release "$@"
   ninja -C "$b"; $SUDO ninja -C "$b" install; $SUDO ldconfig; }
 
 # ── base libs ──────────────────────────────────────────────────────────
@@ -40,7 +40,7 @@ if ! ge "$(ver libinput)" 1.21; then
   git clone --depth 1 https://gitlab.freedesktop.org/libinput/libinput "$w/src"
   meson_build "$w/src" "$w/b" -Dtests=false -Ddocumentation=false -Dlibwacom=false; fi
 
-if ! ge "$(ver wayland-server)" 1.21; then
+if ! ge "$(ver wayland-server)" 1.22; then
   say "wayland: building from source"; w=$(mktemp -d)
   git clone --depth 1 https://gitlab.freedesktop.org/wayland/wayland "$w/src"
   meson_build "$w/src" "$w/b" -Ddocumentation=false -Dtests=false; fi
@@ -48,9 +48,10 @@ if ! ge "$(ver wayland-server)" 1.21; then
 # ── choose newest buildable swayfx tag ─────────────────────────────────
 wpt=$(ver wayland-protocols); li=$(ver libinput); ws=$(ver wayland-server)
 say "have: wayland-protocols=$wpt libinput=$li wayland-server=$ws"
-if ge "$wpt" 1.41 && ge "$li" 1.26 && ge "$ws" 1.21; then REF=0.6.1
-elif ge "$wpt" 1.24 && ge "$li" 1.26 && ge "$ws" 1.21; then REF=0.5.3
-elif ge "$wpt" 1.24 && ge "$li" 1.21 && ge "$ws" 1.21; then REF=0.4
+if   ge "$wpt" 1.41 && ge "$li" 1.26 && ge "$ws" 1.24;   then REF=0.6.1
+elif ge "$wpt" 1.31 && ge "$li" 1.26 && ge "$ws" 1.23.1; then REF=0.5.3
+elif ge "$wpt" 1.31 && ge "$li" 1.26 && ge "$ws" 1.23;   then REF=0.5.1
+elif ge "$wpt" 1.24 && ge "$li" 1.21 && ge "$ws" 1.22;   then REF=0.4
 else REF=0.4; say "WARNING: stack below swayfx 0.4 minimum; build may fail"; fi
 say "chosen swayfx: $REF"
 [[ -n "${GITHUB_ENV:-}" ]] && echo "SWAYFX_REF=$REF" >> "$GITHUB_ENV"

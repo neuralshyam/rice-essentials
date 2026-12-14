@@ -1,9 +1,10 @@
 name: release
 
-# Builds every vendored tool for the supported matrix and publishes GitHub
-# Release assets + sha256sums.txt. REPO lives in vendor/release.conf.
-# Shared libs missing on a distro (libdisplay-info, gtk4-layer-shell, wlroots)
-# are built from source by vendor/ci/build-libs.sh and bundled per-archive.
+# Build every vendored tool for the supported matrix and publish GitHub Release
+# assets + sha256sums.txt. REPO lives in vendor/release.conf. Shared libs that a
+# distro lacks (libdisplay-info, gtk4-layer-shell, wlroots, and any wayland stack
+# too old for the chosen swayfx) are built from source by vendor/ci/build-libs.sh
+# and bundled into each archive by vendor/build.sh.
 
 on:
   push:
@@ -22,7 +23,6 @@ jobs:
         image:
           - archlinux:latest
           - fedora:latest
-          # - fedora:PREVN          # set Fedora N-1 tag
           - debian:stable
           - debian:oldstable
           - ubuntu:latest
@@ -41,13 +41,13 @@ jobs:
             pacman -Syu --noconfirm --needed base-devel go meson ninja pkgconf \
               gtk4 gtk3 zstd git curl autoconf automake libtool libevdev \
               wayland wayland-protocols libinput libxkbcommon pixman libdrm mesa libpulse expat mtdev \
-              libdisplay-info hwdata seatd gobject-introspection vala
+              libdisplay-info hwdata seatd gobject-introspection vala python-pip scdoc
           elif command -v dnf >/dev/null; then
             dnf install -y --skip-unavailable git golang meson ninja-build gcc pkgconf-pkg-config \
               gtk4-devel gtk3-devel libevdev-devel autoconf automake libtool autoconf-archive \
               wayland-devel wayland-protocols-devel libinput-devel libxkbcommon-devel \
               pixman-devel libdrm-devel mesa-libgbm-devel mesa-libGLES-devel pulseaudio-libs-devel expat-devel mtdev-devel \
-              hwdata seatd-devel libseat-devel wlroots-devel gobject-introspection-devel vala
+              hwdata seatd-devel libseat-devel wlroots-devel gobject-introspection-devel vala python3-pip scdoc
           else
             apt-get update
             if [ -f /etc/lsb-release ]; then
@@ -61,10 +61,19 @@ jobs:
               libcairo2-dev libpango1.0-dev libevdev-dev autoconf automake libtool \
               autoconf-archive gobject-introspection valac libjson-c-dev libpcre2-dev \
               libudev-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
-              hwdata libgtk-4-dev libgtk-3-dev libgdk-pixbuf-2.0-dev libgdk-pixbuf2.0-dev; do
+              hwdata libgtk-4-dev libgtk-3-dev libgdk-pixbuf-2.0-dev libgdk-pixbuf2.0-dev \
+              python3-pip scdoc; do
               DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" >/dev/null 2>&1 || echo "  skip $p"
             done
           fi
+      - name: Ensure recent meson
+        shell: bash
+        run: |
+          python3 -m pip install -U 'meson>=1.4' --break-system-packages >/dev/null 2>&1 \
+            || python3 -m pip install -U 'meson>=1.4' --user >/dev/null 2>&1 \
+            || python3 -m pip install -U 'meson>=1.4' >/dev/null 2>&1 || true
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          command -v meson && meson --version || true
       - uses: dtolnay/rust-toolchain@stable
       - name: Build missing shared libs
         run: bash vendor/ci/build-libs.sh
@@ -72,7 +81,7 @@ jobs:
         run: bash vendor/build.sh all
       - uses: actions/upload-artifact@v4
         with:
-          name: m3-assets-${{ strategy.job-index }}
+          name: m3-assets-x86-${{ strategy.job-index }}
           path: |
             vendor/dist/*.tar.gz
             vendor/dist/*.sha256
@@ -83,7 +92,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        family: [debian, ubuntu, fedora]
+        image:
+          - debian:stable
+          - debian:oldstable
+          - ubuntu:latest
+          - ubuntu:22.04
+          - fedora:latest
+    container: ${{ matrix.image }}
     env:
       PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/share/pkgconfig
       LIBRARY_PATH: /usr/local/lib
@@ -94,26 +109,37 @@ jobs:
         run: |
           set -e
           if command -v dnf >/dev/null; then
-            sudo dnf install -y --skip-unavailable git golang meson ninja-build gcc pkgconf-pkg-config \
+            dnf install -y --skip-unavailable git golang meson ninja-build gcc pkgconf-pkg-config \
               gtk4-devel gtk3-devel libevdev-devel autoconf automake libtool autoconf-archive \
               wayland-devel wayland-protocols-devel libinput-devel libxkbcommon-devel \
               pixman-devel libdrm-devel mesa-libgbm-devel mesa-libGLES-devel pulseaudio-libs-devel expat-devel mtdev-devel \
-              hwdata seatd-devel libseat-devel wlroots-devel gobject-introspection-devel vala
+              hwdata seatd-devel libseat-devel wlroots-devel gobject-introspection-devel vala python3-pip scdoc
           else
-            sudo apt-get update
-            sudo apt-get install -y software-properties-common
-            sudo add-apt-repository -y universe
-            sudo apt-get update
+            apt-get update
+            if [ -f /etc/lsb-release ]; then
+              apt-get install -y software-properties-common
+              add-apt-repository -y universe
+              apt-get update
+            fi
             for p in git golang-go meson ninja-build build-essential pkg-config zstd curl \
               libwayland-dev libwayland-bin wayland-protocols libinput-dev libxkbcommon-dev \
               libpixman-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev libseat-dev libpulse-dev libexpat1-dev libmtdev-dev \
               libcairo2-dev libpango1.0-dev libevdev-dev autoconf automake libtool \
               autoconf-archive gobject-introspection valac libjson-c-dev libpcre2-dev \
               libudev-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
-              hwdata libgtk-4-dev libgtk-3-dev libgdk-pixbuf-2.0-dev libgdk-pixbuf2.0-dev; do
-              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" >/dev/null 2>&1 || echo "  skip $p"
+              hwdata libgtk-4-dev libgtk-3-dev libgdk-pixbuf-2.0-dev libgdk-pixbuf2.0-dev \
+              python3-pip scdoc; do
+              DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" >/dev/null 2>&1 || echo "  skip $p"
             done
           fi
+      - name: Ensure recent meson
+        shell: bash
+        run: |
+          python3 -m pip install -U 'meson>=1.4' --break-system-packages >/dev/null 2>&1 \
+            || python3 -m pip install -U 'meson>=1.4' --user >/dev/null 2>&1 \
+            || python3 -m pip install -U 'meson>=1.4' >/dev/null 2>&1 || true
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          command -v meson && meson --version || true
       - uses: dtolnay/rust-toolchain@stable
       - name: Build missing shared libs
         run: bash vendor/ci/build-libs.sh
@@ -121,7 +147,7 @@ jobs:
         run: bash vendor/build.sh all
       - uses: actions/upload-artifact@v4
         with:
-          name: m3-arch-arm-${{ matrix.family }}
+          name: m3-assets-arm-${{ strategy.job-index }}
           path: |
             vendor/dist/*.tar.gz
             vendor/dist/*.sha256

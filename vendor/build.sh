@@ -31,7 +31,9 @@ deps_for(){ # build_kind -> verifies deps; exits nonzero with a message if missi
     rust|rust-gtk4)
                 need_cmd cargo; need_cmd rustc; need_cmd pkg-config
                 need_pc gtk4 || fail "missing lib: gtk4 (pkg-config)"
-                [[ "$1" == rust-gtk4 ]] && { need_pc gtk4-layer-shell-0 || need_pc gtk4-layer-shell || fail "missing lib: gtk4-layer-shell"; };;
+                if [[ "$1" == rust-gtk4 ]]; then
+                  need_pc gtk4-layer-shell-0 || need_pc gtk4-layer-shell || fail "missing lib: gtk4-layer-shell"
+                fi;;
     c-gtk3)     need_cmd meson; need_cmd ninja; need_cmd pkg-config; need_pc gtk+-3.0 || fail "missing lib: gtk3";;
     c-wlroots)  need_cmd meson; need_cmd ninja; need_cmd pkg-config
                 pkg-config --list-all 2>/dev/null | grep -qE '^wlroots(-[0-9.]+)?[[:space:]]' || fail "missing lib: wlroots";;
@@ -68,7 +70,8 @@ build_one(){
   local w="$WORK_ROOT/$tool" out="$WORK_ROOT/$tool.out"
   rm -rf "$w" "$out"; mkdir -p "$out"
   local m3branch=""; [[ "$tool" == swayfx ]] && m3branch="${SWAYFX_REF:-0.4}"
-  local m3clone=(--depth 1); [[ -n "$m3branch" ]] && m3clone+=(--branch "$m3branch")
+  local m3clone=(--depth 1)
+  if [[ -n "$m3branch" ]]; then m3clone+=(--branch "$m3branch"); fi
 
   case "$bkind" in
     go)
