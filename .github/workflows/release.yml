@@ -48,6 +48,9 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           meson --version || true
       - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
       - name: Build baseline libs
         run: bash vendor/ci/build-libs.sh
       - name: Build bundle
@@ -95,6 +98,9 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           meson --version || true
       - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
       - name: Build baseline libs
         run: bash vendor/ci/build-libs.sh
       - name: Build bundle
